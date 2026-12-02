@@ -5,7 +5,7 @@
 :root{--bg:#F4F6FC;--ink:#0B1226;--mute:#52607A;--card:#fff;--line:#DCE2F0;--pri:#3347E0;--ok:#128C4A;--bad:#C62828;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#060A18;--ink:#EAEEFB;--mute:#9AA6C4;--card:#0F1730;--line:#1E2A4D;--pri:#8CA0FF;color-scheme:dark}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Hind",system-ui,sans-serif}
-h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;margin:0}.w{max-width:980px;margin:0 auto;padding:20px}
+h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;margin:0}.w{max-width:1000px;margin:0 auto;padding:20px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 input{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;margin:4px 0 12px}
 button{border:0;border-radius:999px;padding:9px 18px;font:600 15px "Hind";cursor:pointer;background:var(--pri);color:#fff}button.g{background:none;border:1.5px solid var(--line);color:var(--ink)}
@@ -17,12 +17,16 @@ button{border:0;border-radius:999px;padding:9px 18px;font:600 15px "Hind";cursor
 .th{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.th img{width:48px;height:36px;aspect-ratio:auto}
 .tg span{display:inline-block;background:var(--line);border-radius:999px;padding:1px 10px;font-size:13px;margin:2px 4px 2px 0}
 .ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.m{color:var(--mute);font-size:14px;margin:2px 0}
+.dr{background:#FDE3E3;color:#B42318;border-radius:10px;padding:6px 12px;font-weight:600;margin:8px 0}
+.pr{font:800 20px "Bricolage Grotesque",sans-serif;color:var(--pri);margin:2px 0}
+.ow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:#DDF5E7;color:#0B6B38}.chip.b{background:#FDE3E3;color:#B42318}
 @media (max-width:640px){.it{grid-template-columns:1fr}}
 </style></head><body><div class="w" id="app"></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-var C=window.SB_CONFIG||{},sb=null,tab="pending",app=document.getElementById("app");
+var C=window.SB_CONFIG||{},sb=null,tab="pending",ALL=[],app=document.getElementById("app");
 try{if(C.url&&C.key)sb=supabase.createClient(C.url,C.key)}catch(e){}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function box(h){app.innerHTML='<div class="box">'+h+"</div>"}
@@ -33,18 +37,27 @@ var s=await sb.auth.getSession();if(!s.data.session){login();return}
 var a=await sb.from("admins").select("user_id").limit(1);
 if(a.error||!a.data||!a.data.length){box('<h2>Not an admin</h2><p>This account is not allowed here.</p><button id="o">Log out</button>');document.getElementById("o").onclick=async function(){await sb.auth.signOut();login()};return}
 list()}
+function money(p){return p.price?"₹"+Number(p.price).toLocaleString("en-IN")+" / "+esc(p.price_unit):"No price"}
 async function list(){app.innerHTML='<p>Loading…</p>';
-var r=await sb.from("properties").select("*").order("created_at",{ascending:false}),all=r.data||[];
+var r=await sb.from("properties").select("*").order("created_at",{ascending:false}),pr=await sb.from("profiles").select("*").order("created_at",{ascending:false});
 if(r.error){box("<p>"+esc(r.error.message)+"</p>");return}
-var n={pending:0,approved:0,rejected:0};all.forEach(function(p){n[p.status]++});
-var L=all.filter(function(p){return p.status==tab});
-app.innerHTML='<div class="top"><h1>Property requests</h1><div><button class="g" id="rf">Refresh</button> <button class="g" id="lo">Log out</button></div></div><div class="tabs">'+["pending","approved","rejected"].map(function(t){return'<button class="g'+(t==tab?" on":"")+'" data-t="'+t+'">'+t[0].toUpperCase()+t.slice(1)+" ("+n[t]+")</button>"}).join("")+"</div>"+(L.map(item).join("")||'<p class="m">Nothing here.</p>');
+ALL=r.data||[];var own=pr.data||[],O={};own.forEach(function(o){O[o.user_id]=o});
+var n={pending:0,approved:0,rejected:0,del:0,owners:own.length};ALL.forEach(function(p){n[p.status]++;if(p.delete_requested)n.del++});
+var L=tab=="del"?ALL.filter(function(p){return p.delete_requested}):ALL.filter(function(p){return p.status==tab});
+var T=[["pending","Pending"],["approved","Published"],["rejected","Rejected"],["del","Deletion requests"],["owners","Owners"]];
+var body=tab=="owners"?(own.map(function(o){var c=ALL.filter(function(p){return p.owner==o.user_id}).length;return'<div class="ow"><div><b>'+esc(o.name||"No name")+'</b><div class="m">'+esc(o.email)+" · joined "+new Date(o.created_at).toLocaleDateString("en-IN")+" · "+c+" listing"+(c==1?"":"s")+'</div></div><div><span class="chip'+(o.status=="blocked"?" b":"")+'">'+esc(o.status)+'</span> <button class="'+(o.status=="blocked"?"ok":"bad")+'" data-b="'+esc(o.user_id)+'" data-v="'+(o.status=="blocked"?"active":"blocked")+'">'+(o.status=="blocked"?"Unblock":"Block")+"</button></div></div>"}).join("")||'<p class="m">No owners yet.</p>'):(L.map(function(p){return item(p,O[p.owner])}).join("")||'<p class="m">Nothing here.</p>');
+app.innerHTML='<div class="top"><h1>Admin portal</h1><div><button class="g" id="rf">Refresh</button> <button class="g" id="lo">Log out</button></div></div><div class="tabs">'+T.map(function(t){return'<button class="g'+(t[0]==tab?" on":"")+'" data-t="'+t[0]+'">'+t[1]+" ("+n[t[0]]+")</button>"}).join("")+"</div>"+body;
+function on(sel,fn){[].forEach.call(app.querySelectorAll(sel),function(b){b.onclick=function(){fn(b)}})}
 document.getElementById("rf").onclick=list;document.getElementById("lo").onclick=async function(){await sb.auth.signOut();login()};
-[].forEach.call(app.querySelectorAll("[data-t]"),function(b){b.onclick=function(){tab=b.getAttribute("data-t");list()}});
-[].forEach.call(app.querySelectorAll("[data-s]"),function(b){b.onclick=async function(){var x=await sb.from("properties").update({status:b.getAttribute("data-s")}).eq("id",b.getAttribute("data-id"));if(x.error)alert(x.error.message);else list()}});
-[].forEach.call(app.querySelectorAll("[data-d]"),function(b){b.onclick=async function(){if(!confirm("Delete this listing permanently?"))return;var x=await sb.from("properties").delete().eq("id",b.getAttribute("data-d"));if(x.error)alert(x.error.message);else list()}})}
-function item(p){var im=(p.images||[]).filter(function(u){return String(u).indexOf("https://")==0});
-var a=(p.status!="approved"?'<button class="ok" data-s="approved" data-id="'+esc(p.id)+'">Approve and publish</button>':'<button class="g" data-s="pending" data-id="'+esc(p.id)+'">Unpublish</button>')+(p.status!="rejected"?'<button class="bad" data-s="rejected" data-id="'+esc(p.id)+'">Reject</button>':"")+'<button class="g" data-d="'+esc(p.id)+'">Delete</button>';
-return'<div class="it"><div>'+(im.length?'<img src="'+esc(im[0])+'" alt="">'+(im.length>1?'<div class="th">'+im.slice(1).map(function(u){return'<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt=""></a>'}).join("")+"</div>":""):'<div class="ph">🏠</div>')+'</div><div><h3>'+esc(p.title)+'</h3><p class="m">'+esc(p.type)+" for "+esc(p.purpose)+" · "+esc(p.area)+" · "+(p.price?"₹"+Number(p.price).toLocaleString("en-IN")+" / "+esc(p.price_unit):"No price")+'</p><p class="m">Suits: '+esc(p.gender||"Any")+" · "+esc(p.ac||"")+" · Phone: "+esc(p.phone)+" · Listed "+new Date(p.created_at).toLocaleDateString("en-IN")+'</p><div class="tg">'+(p.amenities||[]).map(function(t){return"<span>"+esc(t)+"</span>"}).join("")+"</div>"+(p.description?'<p style="white-space:pre-line">'+esc(p.description)+"</p>":"")+'<div class="ac">'+a+"</div></div></div>"}
+on("[data-t]",function(b){tab=b.getAttribute("data-t");list()});
+on("[data-s]",async function(b){var x=await sb.from("properties").update({status:b.getAttribute("data-s")}).eq("id",b.getAttribute("data-id"));if(x.error)alert(x.error.message);else list()});
+on("[data-keep]",async function(b){var x=await sb.from("properties").update({delete_requested:false}).eq("id",b.getAttribute("data-keep"));if(x.error)alert(x.error.message);else list()});
+on("[data-d]",async function(b){if(!confirm("Delete this listing and its photos permanently?"))return;var id=b.getAttribute("data-d"),p=ALL.filter(function(q){return q.id==id})[0];
+var ph=((p&&p.images)||[]).map(function(u){return decodeURIComponent(String(u).split("/property-images/")[1]||"")}).filter(Boolean);if(ph.length)await sb.storage.from("property-images").remove(ph);
+var x=await sb.from("properties").delete().eq("id",id);if(x.error)alert(x.error.message);else list()});
+on("[data-b]",async function(b){var v=b.getAttribute("data-v");if(v=="blocked"&&!confirm("Block this owner? They will not be able to add listings."))return;var x=await sb.from("profiles").update({status:v}).eq("user_id",b.getAttribute("data-b"));if(x.error)alert(x.error.message);else list()})}
+function item(p,o){var im=(p.images||[]).filter(function(u){return String(u).indexOf("https://")==0});var id=esc(p.id);
+var a=p.delete_requested?'<button class="bad" data-d="'+id+'">Approve deletion</button><button class="g" data-keep="'+id+'">Keep listing</button>':(p.status!="approved"?'<button class="ok" data-s="approved" data-id="'+id+'">Publish</button>':'<button class="g" data-s="pending" data-id="'+id+'">Unpublish</button>')+(p.status=="pending"?'<button class="bad" data-s="rejected" data-id="'+id+'">Reject</button>':"")+'<button class="g" data-d="'+id+'">Delete</button>';
+return'<div class="it"><div>'+(im.length?'<img src="'+esc(im[0])+'" alt="">'+(im.length>1?'<div class="th">'+im.slice(1).map(function(u){return'<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt=""></a>'}).join("")+"</div>":""):'<div class="ph">🏠</div>')+'</div><div><h3>'+esc(p.title)+'</h3><p class="m">'+esc(p.type)+" for "+esc(p.purpose)+" · "+esc(p.area)+', Varanasi</p><p class="pr">'+money(p)+'</p><p class="m">Suits: '+esc(p.gender||"Any")+" · "+esc(p.ac||"")+" · Phone: "+esc(p.phone)+" · Listed "+new Date(p.created_at).toLocaleDateString("en-IN")+'</p><p class="m">Owner: '+esc(o?(o.name||"")+" "+o.email:"unknown")+'</p><div class="tg">'+(p.amenities||[]).map(function(t){return"<span>"+esc(t)+"</span>"}).join("")+"</div>"+(p.description?'<p style="white-space:pre-line">'+esc(p.description)+"</p>":"")+(p.delete_requested?'<div class="dr">⚠ The owner has requested deletion of this listing</div>':"")+'<div class="ac">'+a+"</div></div></div>"}
 start();
 </script></body></html>
