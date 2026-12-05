@@ -1,1 +1,1 @@
-window.SB_CONFIG={url:"https://enhgxvxnetmnnaoxwqey.supabase.co",key:"sb_publishable_ge48wjO_ZZkKldl3D7LKDA_ruMEfTgc"};
+window.SB_CONFIG={url:"https://pnozqutrepiitcflnjio.supabase.co",key:"sb_publishable_lAD_etYk1Fz0rnk8xWH82w_iqCgcS26"};
